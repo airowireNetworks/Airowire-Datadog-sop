@@ -1,4 +1,9 @@
+<div style="display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:25px;">
+  <img src="/images/airowire-logo.png" width="220">
+  <img src="/images/datadog.png" width="130">
+</div>
 
+ 
 # Datadog Database Monitoring – Implementation Guide
 
 **Prepared For:** Landmark  
