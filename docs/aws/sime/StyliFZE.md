@@ -1,159 +1,130 @@
+
 <div style="display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:25px;">
-  <img src="/images/airowire-logo.png" width="220">
-  <img src="/images/datadog.png" width="130">
+  <img src="/images/airowire-logo.png" alt="Airowire Networks" width="220">
+  <img src="/images/datadog.png" alt="Datadog" width="130">
 </div>
 
- 
 # Datadog Database Monitoring – Implementation Guide
 
-**Prepared For:** Landmark  
-**Prepared By:** Airowire Networks Pvt. Ltd.  
-**Document Type:** Technical Implementation Guide  
-**Scope:** Google Cloud SQL – MySQL, Google Cloud SQL – PostgreSQL, and MongoDB Atlas  
-**Status:** Implementation template – validate environment-specific values before production deployment.
+**Prepared for:** Landmark  
+**Prepared by:** Airowire Networks Pvt. Ltd.  
+**Document Type:** Implementation Guide  
+**Scope:** Google Cloud SQL – MySQL, Google Cloud SQL – PostgreSQL, and MongoDB Atlas
 
 ---
 
 ## 1. Purpose
 
-This document provides step-by-step instructions for onboarding Landmark's databases into Datadog Database Monitoring (DBM).
+This document provides step-by-step instructions for implementing Datadog Database Monitoring (DBM) for Landmark's database environments.
 
-It covers:
+It explains the database configuration, permissions, network access, Datadog Agent setup, and validation steps required to enable monitoring.
 
-- Database prerequisites and permissions.
-- Network connectivity requirements.
-- Datadog Agent installation and configuration.
-- Required YAML configuration files.
-- Database monitoring validation.
-- Initial dashboards and monitors.
-- Security and implementation handover.
+The implementation covers:
 
-The Datadog Agent connects to each database using a dedicated monitoring account and collects database performance telemetry.
+- Google Cloud SQL – MySQL
+- Google Cloud SQL – PostgreSQL
+- MongoDB Atlas
 
-## 2. Scope
+Landmark's database and infrastructure teams can use this guide to complete the required configurations.
 
-| Database platform | Datadog integration | Default port |
-|---|---|---:|
-| Google Cloud SQL – MySQL | MySQL DBM Agent integration | 3306 |
-| Google Cloud SQL – PostgreSQL | PostgreSQL DBM Agent integration | 5432 |
-| MongoDB Atlas – Replica Set | MongoDB DBM Agent integration | 27017 (confirm actual node ports) |
-
-**Note:** Google Cloud integration and MongoDB Atlas cloud integration are separate complementary integrations. They provide cloud-level metrics and metadata in addition to database-level DBM telemetry.
-
-## 3. Architecture Overview
+## 2. Architecture Overview
 
 ```text
 Google Cloud SQL – MySQL
           |
-          |
 Google Cloud SQL – PostgreSQL
           |
-          |       Approved Network Connectivity
-          |                  |
-          +------------------+
-                             |
-                             v
-                      Datadog Agent
-                             |
-                             v
-                    Landmark Datadog Org
-                             |
-                 +-----------+-----------+
-                 |           |           |
-                 v           v           v
-              Database    Dashboards   Monitors
-              Monitoring
-                             |
-                             v
-                       Alerting
+MongoDB Atlas
+          |
+          v
+   Approved Network Access
+          |
+          v
+      Datadog Agent
+          |
+          v
+   Landmark Datadog Org
+          |
+     +----+-----+
+     |          |
+     v          v
+ Database    Dashboards
+ Monitoring  and Monitors
 ```
 
-The Datadog Agent runs on an approved Linux VM, Docker host, or Kubernetes deployment that can reach the database endpoints.
+The Datadog Agent connects to the databases through approved network connectivity and sends monitoring data to Datadog.
 
-The Agent does not need to be installed inside the managed database service.
+The Agent can run on an approved Linux VM or Kubernetes environment. It does not need to be installed inside the managed database service.
 
-## 4. Roles and Responsibilities
+## 3. Implementation Responsibilities
 
 | Activity | Landmark | Airowire |
 |---|---|---|
-| Provide database endpoints and versions | Responsible | Support |
-| Provide GCP project and Cloud SQL instance details | Responsible | Support |
-| Provide MongoDB Atlas cluster details | Responsible | Support |
-| Approve firewall rules and network access | Responsible | Provide required ports and Agent source details |
-| Create dedicated database monitoring users | Responsible / Database Owner | Provide required SQL and permission instructions |
-| Approve database parameter changes | Responsible | Provide technical guidance |
-| Provide or approve Datadog Agent host/runtime | Responsible | Advise on deployment |
-| Configure Datadog Agent and YAML files | Review / Approve | Responsible |
-| Configure dashboards and monitors | Review | Responsible |
-| Validate monitoring data | Participate | Responsible |
-| Review implementation and handover | Responsible | Responsible |
+| Review database requirements | Responsible | Provide guidance |
+| Configure database flags and parameters | Responsible | Provide instructions |
+| Create monitoring users | Responsible | Provide SQL commands |
+| Configure database permissions | Responsible | Provide required permissions |
+| Configure firewall and network access | Responsible | Specify requirements |
+| Configure MongoDB Atlas access | Responsible | Provide instructions |
+| Deploy Datadog Agent configurations | Responsible | Provide YAML templates |
+| Configure database credentials securely | Responsible | Provide guidance |
+| Validate database connectivity | Responsible | Provide validation steps |
+| Review monitoring data | Participate | Provide technical guidance |
 
-## 5. Prerequisites and Information Required
+## 4. Prerequisites
 
-Landmark should provide the following information before implementation.
+Before starting the implementation, ensure the following requirements are available.
 
-| Required information | MySQL | PostgreSQL | MongoDB Atlas |
-|---|:---:|:---:|:---:|
-| Environment | Yes | Yes | Yes |
-| Database endpoint | Yes | Yes | Yes |
-| Database port | Yes | Yes | Yes |
-| Database version | Yes | Yes | Yes |
-| GCP project ID | Yes | Yes | N/A |
-| Cloud SQL instance ID | Yes | Yes | N/A |
-| Atlas project and cluster name | N/A | N/A | Yes |
-| Monitoring username | Yes | Yes | Yes |
-| Password secret reference | Yes | Yes | Yes |
-| Agent host/runtime | Yes | Yes | Yes |
-| Approved network access | Yes | Yes | Yes |
+### 4.1 General Requirements
 
-### 5.1 Datadog Agent Requirements
+- A supported Datadog Agent version.
+- An approved Linux VM or Kubernetes environment for the Agent.
+- Network connectivity between the Agent and database endpoints.
+- Outbound HTTPS connectivity over TCP 443 to the configured Datadog site.
+- Database monitoring accounts with approved permissions.
+- An approved secrets-management solution for database passwords.
 
-- Use a supported Datadog Agent version.
-- Cloud SQL MySQL and PostgreSQL DBM require Agent 7.36.1 or later.
-- MongoDB Atlas DBM requires Agent 7.58.0 or later.
-- MongoDB query metrics have additional version requirements described in Section 8.
-- Ensure the Agent can resolve and connect to each database endpoint.
-- Allow outbound HTTPS connectivity over TCP 443 to the configured Datadog site.
-- Allow database connectivity from the Agent to the required database ports.
-- Configure credentials using an approved secret-management mechanism.
-- Do not store production passwords in this document or source control.
+### 4.2 Database Requirements
 
-### 5.2 Google Cloud SQL Requirements
+| Database | Port | Requirement |
+|---|---:|---|
+| Cloud SQL MySQL | 3306 | Performance Schema enabled |
+| Cloud SQL PostgreSQL | 5432 | `pg_stat_statements` enabled |
+| MongoDB Atlas | Commonly 27017 | Monitoring user and Atlas IP allowlist |
 
-**MySQL:**
-- Minimum 16 GB RAM on the SQL instance for DBM.
-- Configure the required Performance Schema database flags.
-- Provide direct network connectivity from the Agent to the database host.
+### 4.3 Agent Version Requirements
 
-**PostgreSQL:**
-- Configure `track_activity_query_size`.
-- Enable `pg_stat_statements`.
-- Create the required Datadog monitoring user, schema, and functions.
+The referenced Datadog setup guidance specifies:
 
-### 5.3 MongoDB Atlas Requirements
+| Database | Minimum Agent version |
+|---|---|
+| Cloud SQL MySQL DBM | 7.36.1 |
+| Cloud SQL PostgreSQL DBM | 7.36.1 |
+| MongoDB Atlas DBM | 7.58.0 |
 
-- MongoDB Atlas DBM requires M10 or higher.
-- M0, M2, M5 shared clusters and Atlas Serverless are not supported for this DBM setup.
-- Add the Datadog Agent's egress IP to Atlas Network Access.
-- Obtain individual MongoDB node hostnames and ports.
-- Configure all replica-set members, including the arbiter if present.
-- For sharded clusters, configure the `mongos` routers and shard members separately.
+Confirm compatibility with the current Datadog documentation before implementation.
 
-## 6. Google Cloud SQL – MySQL Onboarding
+## 5. Google Cloud SQL – MySQL
 
-### 6.1 Confirm Prerequisites
+### 5.1 Prerequisites
 
-1. Confirm the MySQL version and Cloud SQL instance name.
-2. Confirm the instance has at least 16 GB RAM.
-3. Provide the database endpoint and port.
-4. Provide the GCP project ID and Cloud SQL instance ID.
-5. Approve network connectivity from the Datadog Agent host to TCP 3306.
-6. Create a dedicated Datadog monitoring user.
-7. Store the monitoring password securely.
+Confirm the following before proceeding:
 
-### 6.2 Configure MySQL Database Flags
+- MySQL version and Cloud SQL instance name.
+- Database endpoint and port.
+- GCP project ID and Cloud SQL instance ID.
+- Network access from the Datadog Agent to TCP 3306.
+- Cloud SQL instance sizing. The referenced setup guidance specifies at least 16 GB RAM for MySQL DBM.
+- Approval to create the monitoring account and apply the required database flags.
 
-For MySQL 5.7 and later, configure the following Cloud SQL database flags:
+### 5.2 Configure Database Flags
+
+In the Google Cloud Console:
+
+1. Open **Cloud SQL**.
+2. Select the MySQL instance.
+3. Open the instance configuration and database flags.
+4. Configure the following flags where supported.
 
 | Database flag | Required value |
 |---|---|
@@ -162,17 +133,16 @@ For MySQL 5.7 and later, configure the following Cloud SQL database flags:
 | `performance_schema_max_digest_length` | `4096` |
 | `performance_schema_max_sql_text_length` | `4096` |
 
-For MySQL 5.6, `performance_schema_max_sql_text_length` is not included in Datadog's documented flag list. Confirm the exact flags for the installed version.
+5. Save the configuration.
+6. Restart the instance if required.
 
-Restart the Cloud SQL instance after applying the required flags.
+**Important:** Available flags depend on the MySQL version. Confirm compatibility before applying changes. Perform database restarts through Landmark's approved change-management process.
 
-**Important:** Perform database flag changes and restarts through Landmark's approved change-management process.
+### 5.3 Create the MySQL Monitoring User
 
-### 6.3 Create the MySQL Monitoring User
+Connect to the Cloud SQL MySQL instance using an authorized administrator account.
 
-Connect to the Cloud SQL MySQL instance using an administrator account.
-
-Run the following SQL commands:
+Execute:
 
 ```sql
 CREATE USER datadog@'%' IDENTIFIED BY '<UNIQUE_PASSWORD>';
@@ -189,19 +159,19 @@ GRANT SELECT ON performance_schema.* TO datadog@'%';
 CREATE SCHEMA IF NOT EXISTS datadog;
 
 GRANT EXECUTE ON datadog.* TO datadog@'%';
-```
 
-Datadog recommends granting the `REFERENCES` privilege so the Agent can see table metadata without reading table contents.
-
-```sql
 GRANT REFERENCES ON *.* TO datadog@'%';
 ```
 
-Restrict the account's allowed source host instead of `%` wherever the network design permits.
+Replace `<UNIQUE_PASSWORD>` with a strong password.
 
-### 6.4 Create the Explain Plan Procedure
+Where possible, restrict the account to approved source hosts instead of using `%`.
 
-Create the following procedure in the `datadog` schema:
+Grant only the permissions required for the monitoring features Landmark approves.
+
+### 5.4 Configure Explain-Plan Collection
+
+If query explain-plan collection is required, create the following procedure in the `datadog` schema:
 
 ```sql
 DELIMITER $$
@@ -218,9 +188,7 @@ END $$
 DELIMITER ;
 ```
 
-For explain-plan collection, create the same procedure in every application schema that Landmark wants to monitor.
-
-Replace `<YOUR_SCHEMA>` with the actual schema name.
+For application schemas, replace `<YOUR_SCHEMA>` with the actual schema name:
 
 ```sql
 DELIMITER $$
@@ -240,46 +208,20 @@ GRANT EXECUTE ON PROCEDURE
 <YOUR_SCHEMA>.explain_statement TO datadog@'%';
 ```
 
-### 6.5 Optional MySQL Index Metrics Permission
+Create the procedure in each application schema that Landmark wants to monitor.
 
-If Landmark wants to collect index metrics, grant:
+### 5.5 Optional MySQL Index Metrics
+
+If Landmark wants to collect index metrics, apply the following permission after database-owner approval:
 
 ```sql
 GRANT SELECT ON mysql.innodb_index_stats
 TO datadog@'%';
 ```
 
-### 6.6 Optional Runtime Setup Procedure
+### 5.6 Verify MySQL Connectivity
 
-Datadog recommends this procedure to allow the Agent to enable the relevant Performance Schema consumers at runtime.
-
-Review and approve before applying:
-
-```sql
-DELIMITER $$
-
-CREATE PROCEDURE datadog.enable_events_statements_consumers()
-    SQL SECURITY DEFINER
-BEGIN
-    UPDATE performance_schema.setup_consumers
-    SET enabled='YES'
-    WHERE name LIKE 'events_statements_%';
-
-    UPDATE performance_schema.setup_consumers
-    SET enabled='YES'
-    WHERE name = 'events_waits_current';
-END $$
-
-DELIMITER ;
-
-GRANT EXECUTE ON PROCEDURE
-datadog.enable_events_statements_consumers
-TO datadog@'%';
-```
-
-### 6.7 Verify MySQL User Access
-
-Run from the Datadog Agent host or an approved test host:
+Run the following command from the Datadog Agent host or an approved test host:
 
 ```bash
 mysql -h '<MYSQL_HOST>' \
@@ -289,17 +231,15 @@ mysql -h '<MYSQL_HOST>' \
   -e "SHOW STATUS" | grep Uptime
 ```
 
-The command should connect successfully and return the MySQL server uptime.
+The connection should succeed and return the MySQL server uptime.
 
-### 6.8 Create MySQL Datadog Agent YAML File
+### 5.7 Configure MySQL Datadog Agent YAML
 
-**File location:**
+Create the following configuration file:
+
+**File path:**
 
 `/etc/datadog-agent/conf.d/mysql.d/conf.yaml`
-
-Create the directory if it does not already exist.
-
-**YAML configuration:**
 
 ```yaml
 init_config:
@@ -321,50 +261,60 @@ instances:
       - 'team:landmark'
 ```
 
-Replace the placeholders with the actual Landmark values.
+Replace the placeholders with the actual Landmark environment values.
 
-Configure the Agent secret named `landmark_mysql_dbm_password` before using this YAML file.
+Configure the secret `landmark_mysql_dbm_password` in the approved Agent secrets backend before using this configuration.
 
-The `gcp` section provides Cloud SQL metadata for correlation with the separate Google Cloud integration. It does not replace the Google Cloud integration.
+The `gcp` section provides Cloud SQL metadata. It does not replace the separate Google Cloud integration.
 
-## 7. Google Cloud SQL – PostgreSQL Onboarding
+## 6. Google Cloud SQL – PostgreSQL
 
-### 7.1 Confirm Prerequisites
+### 6.1 Prerequisites
 
-1. Confirm the PostgreSQL version and Cloud SQL instance name.
-2. Provide the database endpoint and port.
-3. Provide the GCP project ID and Cloud SQL instance ID.
-4. Approve network connectivity from the Agent host to TCP 5432.
-5. Create the dedicated Datadog monitoring user.
-6. Store the password securely.
+Confirm the following:
 
-### 7.2 Configure PostgreSQL Database Flags
+- PostgreSQL version and Cloud SQL instance name.
+- Database endpoint and port.
+- GCP project ID and Cloud SQL instance ID.
+- Network access from the Datadog Agent to TCP 5432.
+- Approval to create the monitoring account and enable the required extension.
 
-Configure the required parameter:
+### 6.2 Configure PostgreSQL Database Parameters
 
-| Parameter | Value | Requirement |
-|---|---|---|
-| `track_activity_query_size` | `4096` | Required |
-| `pg_stat_statements.track` | `all` | Optional |
-| `pg_stat_statements.max` | `10000` | Optional |
-| `pg_stat_statements.track_utility` | `off` | Optional |
-| `track_io_timing` | `on` | Optional |
+In the Google Cloud Console:
 
-Restart the Cloud SQL instance if required for the database parameter changes.
+1. Open **Cloud SQL**.
+2. Select the PostgreSQL instance.
+3. Open the database flags or instance configuration.
+4. Configure the following parameter.
 
-### 7.3 Create the PostgreSQL Monitoring User
+| Parameter | Value |
+|---|---|
+| `track_activity_query_size` | `4096` |
 
-Connect to the primary/writer database using an administrator account.
+The following parameters are optional and should be enabled only when required and approved.
 
-Create the monitoring user:
+| Parameter | Suggested value |
+|---|---|
+| `pg_stat_statements.track` | `all` |
+| `pg_stat_statements.max` | `10000` |
+| `pg_stat_statements.track_utility` | `off` |
+| `track_io_timing` | `on` |
+
+5. Save the configuration.
+6. Restart the instance if required.
+
+Apply all changes through Landmark's approved change-management process.
+
+### 6.3 Create the PostgreSQL Monitoring User
+
+Connect to the primary/writer database using an authorized administrator account.
+
+Execute:
 
 ```sql
 CREATE USER datadog WITH PASSWORD '<UNIQUE_PASSWORD>';
-```
 
-Create the required schema, grant permissions, and enable the extension in every database that Landmark wants monitored:
-
-```sql
 CREATE SCHEMA datadog;
 
 GRANT USAGE ON SCHEMA datadog TO datadog;
@@ -376,30 +326,36 @@ GRANT pg_monitor TO datadog;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 ```
 
-**Note:** The `pg_stat_statements` extension must be enabled in each applicable database. The required database flags must also be configured.
+Replace `<UNIQUE_PASSWORD>` with a strong password.
 
-### 7.4 Create the Explain Plan Function
+Enable `pg_stat_statements` in each database that Landmark wants to monitor.
 
-Create the following function in every database that Landmark wants monitored:
+Create the required schema, grants, and helper functions in each applicable database as required by the selected DBM features.
+
+### 6.4 Configure Explain-Plan Collection
+
+Create the following function in each database where explain-plan collection is required:
 
 ```sql
 CREATE OR REPLACE FUNCTION datadog.explain_statement(
-   l_query TEXT,
-   OUT explain JSON
+    l_query TEXT,
+    OUT explain JSON
 )
 RETURNS SETOF JSON AS
 $$
 DECLARE
-   curs REFCURSOR;
-   plan JSON;
-
+    curs REFCURSOR;
+    plan JSON;
 BEGIN
-   SET TRANSACTION READ ONLY;
-   OPEN curs FOR EXECUTE
-      pg_catalog.concat('EXPLAIN (FORMAT JSON) ', l_query);
-   FETCH curs INTO plan;
-   CLOSE curs;
-   RETURN QUERY SELECT plan;
+    SET TRANSACTION READ ONLY;
+
+    OPEN curs FOR EXECUTE
+        pg_catalog.concat('EXPLAIN (FORMAT JSON) ', l_query);
+
+    FETCH curs INTO plan;
+    CLOSE curs;
+
+    RETURN QUERY SELECT plan;
 END;
 $$
 LANGUAGE 'plpgsql'
@@ -407,52 +363,22 @@ RETURNS NULL ON NULL INPUT
 SECURITY DEFINER;
 ```
 
-### 7.5 Optional Column Statistics Function
+Review the function and required permissions with the database owner before execution.
 
-If Landmark wants column-level table statistics, create the following function in each monitored database:
+### 6.5 Optional Column Statistics
 
-```sql
-CREATE OR REPLACE FUNCTION datadog.column_statistics()
-RETURNS TABLE (
-    schemaname name,
-    tablename name,
-    attname name,
-    n_distinct real,
-    avg_width integer,
-    null_frac real,
-    inherited boolean,
-    correlation real,
-    most_common_freqs real[]
-) AS
-$$
-SELECT
-    schemaname,
-    tablename,
-    attname,
-    n_distinct,
-    avg_width,
-    null_frac,
-    inherited,
-    correlation,
-    most_common_freqs
-FROM pg_catalog.pg_stats
-WHERE schemaname NOT IN ('pg_catalog', 'information_schema');
-$$
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = pg_catalog, pg_temp;
-```
+If Landmark requires column-level statistics, the required helper function must also be created in the monitored database.
 
-Enable this feature in the Agent configuration only after creating the function:
+Enable the following Agent setting only after the function has been created and tested:
 
 ```yaml
 collect_column_statistics:
   enabled: true
 ```
 
-This option is not enabled in the baseline PostgreSQL YAML below.
+This option is not enabled in the baseline PostgreSQL YAML configuration below.
 
-### 7.6 Verify PostgreSQL User Access
+### 6.6 Verify PostgreSQL Connectivity
 
 Run the following commands from the Agent host or an approved test host:
 
@@ -476,15 +402,15 @@ psql -h '<POSTGRES_HOST>' \
   -c "SELECT * FROM pg_stat_statements LIMIT 1;"
 ```
 
-All three commands should execute successfully.
+Confirm that the commands execute successfully.
 
-### 7.7 Create PostgreSQL Datadog Agent YAML File
+### 6.7 Configure PostgreSQL Datadog Agent YAML
 
-**File location:**
+Create the following configuration file:
+
+**File path:**
 
 `/etc/datadog-agent/conf.d/postgres.d/conf.yaml`
-
-**YAML configuration:**
 
 ```yaml
 init_config:
@@ -506,26 +432,29 @@ instances:
       - 'team:landmark'
 ```
 
-Replace the placeholders with Landmark's actual values.
+Replace the placeholders with the actual Landmark environment values.
 
-Configure the Agent secret named `landmark_postgres_dbm_password` before using the YAML file.
+Configure the secret `landmark_postgres_dbm_password` in the approved Agent secrets backend before using this configuration.
 
-Use the default `postgres` database unless a different database is needed for custom queries.
+Use the `postgres` database by default unless a different database is required for custom queries.
 
-## 8. MongoDB Atlas Onboarding
+## 7. MongoDB Atlas
 
-### 8.1 Confirm Prerequisites
+### 7.1 Prerequisites
 
-1. Confirm the MongoDB Atlas project and cluster name.
-2. Confirm the MongoDB version and cluster tier.
-3. Verify that the cluster is M10 or higher.
-4. Create a dedicated monitoring role.
-5. Create a dedicated monitoring user.
-6. Add the Datadog Agent's egress IP to Atlas Network Access.
-7. Obtain individual node hostnames and ports.
-8. Store the monitoring password securely.
+Confirm the following:
 
-### 8.2 Create the MongoDB Monitoring Role
+- MongoDB Atlas project and cluster name.
+- MongoDB version and cluster tier.
+- Individual node hostnames and ports.
+- Network access from the Datadog Agent to the Atlas nodes.
+- Approval to create a dedicated monitoring role and user.
+
+The referenced Datadog setup guidance requires an M10 or higher Atlas cluster for this DBM setup. M0, M2, M5 shared clusters and Atlas Serverless are not supported for this setup.
+
+Confirm current Datadog compatibility before implementation.
+
+### 7.2 Create the MongoDB Monitoring Role
 
 In the MongoDB Atlas console:
 
@@ -533,7 +462,7 @@ In the MongoDB Atlas console:
 2. Open **Custom Roles**.
 3. Select **Add New Custom Role**.
 4. Create a role named `datadog`.
-5. Add the following permissions:
+5. Add the following permission outline.
 
 | Database | Role / Permission |
 |---|---|
@@ -541,45 +470,45 @@ In the MongoDB Atlas console:
 | `admin` | `clusterMonitor` |
 | `local` | `read` |
 | Application databases | `read` |
-| `config` | `read` (sharded clusters only) |
+| `config` | `read` for sharded clusters, where required |
 
-Use `readAnyDatabase` instead of individual application database permissions only if Landmark approves monitoring all databases.
+Confirm the exact privileges against the current Datadog documentation and Landmark's cluster topology.
+
+Use broader permissions such as `readAnyDatabase` only if Landmark approves monitoring all databases.
 
 Save the custom role.
 
-### 8.3 Create the MongoDB Monitoring User
+### 7.3 Create the MongoDB Monitoring User
 
 1. Open **Security → Database Access**.
 2. Select **Add New Database User**.
-3. Select Password authentication.
+3. Select password authentication.
 4. Create a dedicated user named `datadog`.
 5. Assign the custom monitoring role created above.
 6. Save the user.
-7. Store the password securely.
+7. Store the password in the approved secrets-management solution.
 
-### 8.4 Configure MongoDB Atlas Network Access
+### 7.4 Configure MongoDB Atlas Network Access
 
-1. Open **Security → Network Access**.
+1. Open **Security → Network Access** in Atlas.
 2. Select **Add IP Address**.
-3. Add the Datadog Agent host's outbound public IP address.
-4. Provide a description such as `Datadog Agent Monitoring`.
+3. Add the outbound public IP address of the Datadog Agent host.
+4. Add a description such as `Datadog Agent Monitoring`.
 5. Save the entry.
 
 Do not use `0.0.0.0/0` as a permanent production allowlist rule.
 
-### 8.5 Obtain Individual MongoDB Node Hostnames
+### 7.5 Identify MongoDB Atlas Nodes
 
-Applications usually connect using an Atlas SRV connection string.
+For DBM, configure the individual MongoDB members rather than relying only on the application's SRV connection string.
 
-For DBM, the Datadog Agent must connect to individual MongoDB members.
-
-On Linux, run:
+On Linux:
 
 ```bash
 dig +short SRV _mongodb._tcp.<ATLAS_SRV_HOSTNAME>
 ```
 
-On Windows, run:
+On Windows:
 
 ```powershell
 nslookup -type=SRV _mongodb._tcp.<ATLAS_SRV_HOSTNAME>
@@ -593,17 +522,23 @@ Example output:
 0 0 27017 cluster-00-02.example.mongodb.net.
 ```
 
-Use the actual returned hostnames and ports in the Agent configuration.
+Use the actual hostnames and ports returned by the lookup.
 
-### 8.6 Create MongoDB Atlas Datadog Agent YAML File
+Confirm the replica-set members and whether an arbiter is present.
 
-**File location:**
+For sharded clusters, the required router and shard monitoring configuration must be reviewed separately.
+
+### 7.6 Configure MongoDB Datadog Agent YAML
+
+Create the following configuration file:
+
+**File path:**
 
 `/etc/datadog-agent/conf.d/mongo.d/conf.yaml`
 
 The following example is for a three-member replica set.
 
-Replace the sample hosts with all actual members, including the arbiter if present.
+Replace the sample hostnames and ports with the actual Atlas node details. Add an instance for every member required by the cluster topology.
 
 ```yaml
 init_config:
@@ -611,28 +546,21 @@ init_config:
 instances:
   - hosts:
       - '<ATLAS_NODE_1_HOST>:<ATLAS_NODE_1_PORT>'
-
     username: datadog
     password: 'ENC[landmark_mongodb_dbm_password]'
-
     options:
       authSource: admin
-
     tls: true
     dbm: true
-
     cluster_name: '<ATLAS_CLUSTER_NAME>'
     reported_database_hostname: '<ATLAS_NODE_1_HOST>'
-
     additional_metrics:
       - metrics.commands
       - tcmalloc
       - top
       - collection
-
     database_autodiscovery:
       enabled: true
-
     tags:
       - 'env:<ENVIRONMENT>'
       - 'service:landmark-mongodb'
@@ -640,28 +568,21 @@ instances:
 
   - hosts:
       - '<ATLAS_NODE_2_HOST>:<ATLAS_NODE_2_PORT>'
-
     username: datadog
     password: 'ENC[landmark_mongodb_dbm_password]'
-
     options:
       authSource: admin
-
     tls: true
     dbm: true
-
     cluster_name: '<ATLAS_CLUSTER_NAME>'
     reported_database_hostname: '<ATLAS_NODE_2_HOST>'
-
     additional_metrics:
       - metrics.commands
       - tcmalloc
       - top
       - collection
-
     database_autodiscovery:
       enabled: true
-
     tags:
       - 'env:<ENVIRONMENT>'
       - 'service:landmark-mongodb'
@@ -669,28 +590,21 @@ instances:
 
   - hosts:
       - '<ATLAS_NODE_3_HOST>:<ATLAS_NODE_3_PORT>'
-
     username: datadog
     password: 'ENC[landmark_mongodb_dbm_password]'
-
     options:
       authSource: admin
-
     tls: true
     dbm: true
-
     cluster_name: '<ATLAS_CLUSTER_NAME>'
     reported_database_hostname: '<ATLAS_NODE_3_HOST>'
-
     additional_metrics:
       - metrics.commands
       - tcmalloc
       - top
       - collection
-
     database_autodiscovery:
       enabled: true
-
     tags:
       - 'env:<ENVIRONMENT>'
       - 'service:landmark-mongodb'
@@ -699,145 +613,90 @@ instances:
 
 **Important:**
 
-- Add one instance configuration for every actual replica-set member.
-- Include the arbiter if the replica set has one.
+- Add an instance configuration for every required replica-set member.
+- Include the arbiter if required by the cluster topology.
 - Use the actual node hostname and port.
 - Do not configure only the application SRV connection string.
-- The example intentionally does not enable `collections_indexes_stats`. Datadog requires a `collections` list when this option is enabled.
+- Confirm optional metrics and permissions against the current Datadog documentation.
 
-### 8.7 MongoDB Query Metrics – Optional
+MongoDB query metrics have additional Agent and MongoDB version requirements. Enable them only after confirming compatibility and permissions.
 
-MongoDB query metrics have additional compatibility requirements:
+## 8. Datadog Agent Deployment
 
-| Requirement | Version |
-|---|---|
-| Minimum Agent version for query metrics | 7.78.0 |
-| Minimum MongoDB version for query metrics | 7.0 |
-| MongoDB 9.0 | Agent 7.85.0 or later |
+The integration configuration files should be deployed on the approved Datadog Agent host or through Landmark's approved Kubernetes deployment.
 
-If Landmark's versions are compatible and the feature is approved, add this under the relevant MongoDB instance:
+### 8.1 Linux Agent
 
-```yaml
-query_metrics:
-  enabled: true
-```
+The configuration file locations are:
 
-Do not enable this option until compatibility and required permissions have been confirmed.
-
-## 9. Datadog Agent Deployment
-
-### 9.1 Linux Agent Deployment
-
-For a standard Linux installation, use the following configuration paths:
-
-| Database | Configuration file |
+| Integration | Configuration file |
 |---|---|
 | MySQL | `/etc/datadog-agent/conf.d/mysql.d/conf.yaml` |
 | PostgreSQL | `/etc/datadog-agent/conf.d/postgres.d/conf.yaml` |
 | MongoDB | `/etc/datadog-agent/conf.d/mongo.d/conf.yaml` |
 
-Create the required directories if they do not exist.
-
-Example:
+Create the relevant directories if they do not already exist:
 
 ```bash
 sudo mkdir -p /etc/datadog-agent/conf.d/mysql.d
+
 sudo mkdir -p /etc/datadog-agent/conf.d/postgres.d
+
 sudo mkdir -p /etc/datadog-agent/conf.d/mongo.d
 ```
 
-Create the relevant `conf.yaml` files and apply the appropriate permissions.
+Create and deploy only the configuration files for the databases being onboarded.
 
-### 9.2 Kubernetes Deployment Using Datadog Helm
+### 8.2 Kubernetes Agent
 
-If the Datadog Agent runs in Kubernetes, configure the integrations as Cluster Checks.
+If the Datadog Agent runs in Kubernetes, configure the database integrations as Cluster Checks using Landmark's existing Datadog Helm deployment.
 
-The Cluster Agent manages the cluster-check configurations and dispatches them to Agents or Cluster Check Runners.
+The implementation should:
 
-The following is an illustrative Helm values fragment for MySQL:
+1. Enable Datadog Cluster Checks.
+2. Configure the appropriate integration for MySQL, PostgreSQL, or MongoDB.
+3. Configure secret access for the component that runs the check.
+4. Preserve Landmark's existing Helm values and production settings.
+5. Validate the chart version and deployment approach before applying changes.
 
-```yaml
-datadog:
-  clusterChecks:
-    enabled: true
+The exact Helm values depend on Landmark's existing Datadog chart version and deployment architecture.
 
-clusterAgent:
-  enabled: true
+The database-specific Agent configuration in this guide should be adapted to that environment rather than replacing the existing production values file.
 
-  confd:
-    mysql.yaml: |-
-      cluster_check: true
+Reference:
 
-      init_config:
+https://docs.datadoghq.com/containers/cluster_agent/clusterchecks/
 
-      instances:
-        - dbm: true
-          host: '<CLOUD_SQL_MYSQL_INSTANCE_ADDRESS>'
-          port: 3306
-          username: datadog
-          password: 'ENC[landmark_mysql_dbm_password]'
+## 9. Credential Management
 
-          gcp:
-            project_id: '<GCP_PROJECT_ID>'
-            instance_id: '<CLOUD_SQL_MYSQL_INSTANCE_ID>'
+Database passwords must not be stored in plaintext in Agent YAML files or committed to source control.
 
-          tags:
-            - 'env:<ENVIRONMENT>'
-            - 'service:landmark-mysql'
-            - 'team:landmark'
-
-clusterChecksRunner:
-  enabled: true
-```
-
-For PostgreSQL, use the `postgres.yaml` configuration key and PostgreSQL database settings.
-
-For MongoDB, use the `mongo.yaml` configuration key and the MongoDB instance configuration from Section 8. Include `cluster_check: true` at the top of the configuration.
-
-**Kubernetes deployment notes:**
-
-- Merge these values into Landmark's existing Datadog Helm values file.
-- Do not replace the existing production configuration.
-- Confirm the Cluster Agent is enabled.
-- Confirm `datadog.clusterChecks.enabled` is enabled.
-- Confirm the Cluster Checks Runner deployment and scheduling are configured.
-- Configure secret access for the Cluster Agent and the Agent components that execute the checks.
-- Validate the chart version and secret mounting approach before applying the changes.
-
-The Cluster Checks Runner is an optional dedicated execution deployment; if it is not used, the Cluster Agent can dispatch checks to node-based Agents.
-
-## 10. Datadog Agent Secret Management
-
-Do not store production passwords in plaintext inside YAML files.
-
-Datadog supports secret references using:
+The examples in this guide use Datadog secret references, for example:
 
 ```yaml
 password: 'ENC[landmark_mysql_dbm_password]'
 ```
 
-The Agent must have a supported secrets backend configured before it can resolve these references.
+Before deploying the integration:
 
-Supported options include:
+1. Configure the corresponding secret in the Agent's supported secrets backend.
+2. Provide the required access to the Agent.
+3. Confirm that the Agent can successfully resolve the secret.
+4. Verify that no production credentials are exposed in configuration files or source control.
 
-- AWS Secrets Manager
-- Azure Key Vault
-- Google Cloud Secret Manager
-- HashiCorp Vault
-- Kubernetes Secrets
-- File-based secret backends
+The secret names shown in this guide are examples. Configure the actual secret identifiers according to Landmark's approved secrets-management solution.
 
-The secret names used in this guide are examples. Landmark and Airowire must configure the actual backend and secret identifiers.
-
-Official documentation:
+Reference:
 
 https://docs.datadoghq.com/agent/configuration/secrets-management/
 
-## 11. Restart and Validate the Datadog Agent
+## 10. Validation
 
-### 11.1 Linux Agent Validation
+After deploying the configuration and making the required secrets available, validate the integration.
 
-After creating the YAML files and configuring secrets, restart the Agent:
+### 10.1 Linux Agent Validation
+
+Restart the Agent:
 
 ```bash
 sudo systemctl restart datadog-agent
@@ -849,64 +708,62 @@ Check the Agent status:
 sudo datadog-agent status
 ```
 
-Run the relevant integration checks:
+Run the integration check for each configured database:
 
 ```bash
 sudo datadog-agent check mysql
+
 sudo datadog-agent check postgres
+
 sudo datadog-agent check mongo
 ```
 
-Run only the checks for integrations configured on that Agent.
+Run only the checks configured on that Agent.
 
-### 11.2 Kubernetes Validation
+### 10.2 Kubernetes Validation
 
 For Kubernetes deployments:
 
-1. Apply the reviewed Helm values through Landmark's approved deployment process.
-2. Verify the Datadog Cluster Agent is running.
-3. Verify the Cluster Checks Runner if deployed.
-4. Verify that the cluster-check configuration is registered and dispatched.
-5. Review Agent logs and Datadog status for integration errors.
-6. Confirm the database telemetry is visible in Datadog.
+1. Apply the reviewed configuration through Landmark's approved deployment process.
+2. Confirm that the Datadog Cluster Agent is running.
+3. Confirm that the database check is registered and dispatched.
+4. Review Agent logs for configuration, connectivity, authentication, or permission errors.
+5. Confirm that database telemetry is visible in Datadog.
 
 Do not use host-level `systemctl` commands to restart a Kubernetes Agent deployment.
 
-### 11.3 Validation Checklist
+### 10.3 Implementation Validation Checklist
 
-- [ ] Database endpoint is reachable.
-- [ ] DNS resolution works from the Agent host.
-- [ ] Database port connectivity is successful.
+- [ ] Database endpoint resolves successfully.
+- [ ] Database is reachable from the Datadog Agent.
+- [ ] Required network access is configured.
 - [ ] Monitoring user authentication succeeds.
-- [ ] Required database flags are configured.
+- [ ] Required database parameters and flags are configured.
 - [ ] Required database extensions are enabled.
 - [ ] Required monitoring permissions are granted.
 - [ ] Agent secret references resolve successfully.
 - [ ] Agent integration checks complete without errors.
 - [ ] Database appears in Datadog Database Monitoring.
-- [ ] Query metrics and database metrics are visible where supported.
-- [ ] Environment, service, and team tags are present.
-- [ ] Landmark reviews and confirms monitoring coverage.
+- [ ] Available database metrics and query information are visible.
+- [ ] Environment and service tags are present.
+- [ ] Landmark has reviewed the monitoring results.
 
-## 12. Initial Dashboards and Monitors
+## 11. Initial Dashboards and Monitors
 
-After successful onboarding, Airowire can configure an initial dashboard and agreed alert monitors.
+After DBM onboarding is successful, an initial dashboard and agreed alert monitors can be configured.
 
-Suggested dashboard areas:
+Suggested dashboard areas include:
 
-- Database connectivity and availability
-- CPU and memory utilization
-- Storage utilization
-- Active database connections
-- Connection utilization
-- Query throughput
-- Query latency
-- Slow or high-cost queries
-- Lock waits and deadlocks, where supported
-- Replication health and lag, where supported
-- Database errors and resource saturation
+- Database availability and connectivity.
+- CPU, memory, and storage utilization.
+- Active connections and connection utilization.
+- Query throughput and query latency.
+- Slow or high-cost queries.
+- Lock waits and deadlocks, where supported.
+- Replication health and lag, where applicable.
+- Database errors and resource saturation.
 
-Suggested monitor candidates:
+Potential alert monitors include:
 
 | Monitor | Purpose |
 |---|---|
@@ -918,54 +775,56 @@ Suggested monitor candidates:
 | Query latency | Detect performance degradation |
 | Replication lag | Detect replication delays where applicable |
 
-Thresholds should be agreed with Landmark based on workload patterns and service expectations.
+Alert thresholds should be agreed based on Landmark's normal workload patterns and service expectations.
 
-## 13. Troubleshooting
+## 12. Troubleshooting
 
 | Issue | Recommended checks |
 |---|---|
-| Connection timeout | Verify routing, firewall rules, DNS, source IP allowlists, and database ports. |
-| Authentication failure | Verify monitoring username, password secret, and authentication database. |
-| Permission denied | Compare database grants and roles against the official Datadog setup guide. |
-| Integration configuration error | Check YAML indentation, file path, integration name, and Agent logs. |
-| Database not visible in DBM | Verify `dbm: true`, supported versions, Agent status, and Datadog organization/site. |
-| MySQL query data missing | Verify Performance Schema flags, permissions, and explain-plan procedures. |
-| PostgreSQL query data missing | Verify `pg_stat_statements`, database flags, grants, and helper functions. |
-| MongoDB data incomplete | Verify individual member configurations, topology, and Atlas Network Access. |
-| Secret resolution failure | Verify the Agent secrets backend, secret name, permissions, and Agent logs. |
-| Kubernetes cluster check not running | Verify Cluster Agent, cluster-check dispatching, configuration, and runner/Agent availability. |
+| Connection timeout | Check DNS, routing, firewall rules, Atlas IP allowlist, and database port access. |
+| Authentication failure | Check monitoring username, password secret, and authentication database. |
+| Permission denied | Review monitoring user grants and roles against Datadog setup requirements. |
+| Agent configuration error | Check YAML indentation, file path, integration name, and Agent logs. |
+| Database not visible in DBM | Check `dbm: true`, supported versions, Agent status, and configured Datadog site. |
+| MySQL query information missing | Check Performance Schema flags, permissions, and explain-plan procedures. |
+| PostgreSQL query information missing | Check `pg_stat_statements`, database parameters, permissions, and helper functions. |
+| MongoDB data incomplete | Check individual node configurations, cluster topology, and Atlas Network Access. |
+| Secret resolution failure | Check secret name, backend configuration, and Agent permissions. |
+| Kubernetes check not running | Check Cluster Agent health, check dispatching, and Agent or runner availability. |
 
-Share sanitized Agent status output and error messages with Airowire.
+When raising an issue, share sanitized Agent status output and relevant error messages with Airowire.
 
-Do not share database passwords, API keys, or connection strings containing credentials.
+Do not share passwords, API keys, or connection strings containing credentials.
 
-## 14. Security and Change Management
+## 13. Security and Change Management
 
-- Use dedicated monitoring users.
+- Use dedicated database monitoring accounts.
 - Do not use application or administrator accounts for routine monitoring.
-- Grant only the permissions required for approved monitoring features.
-- Store credentials in an approved secrets-management system.
+- Apply only the permissions required for approved monitoring features.
+- Store credentials in Landmark's approved secrets-management solution.
 - Restrict access to Agent configuration files.
-- Restrict database network access to approved Agent source addresses and ports.
-- Review database flag changes and restarts through Landmark's change-management process.
-- Review Helm changes before deployment.
-- Do not commit passwords, API keys, or other secrets to Git repositories or MkDocs documentation.
+- Allow database connectivity only from approved Agent source addresses.
+- Review database parameter changes and restarts through Landmark's change-management process.
+- Review and approve Kubernetes or Helm changes before deployment.
+- Do not commit credentials or other secrets to Git repositories or documentation.
 
-## 15. Implementation Completion and Handover
+## 14. Implementation Completion
 
-The onboarding is considered complete when:
+The implementation can be considered complete when:
 
-1. Landmark has provided database connection details and approved network access.
-2. Dedicated monitoring users have been created.
-3. Required permissions have been granted.
-4. Required database flags and extensions have been configured.
-5. Datadog Agent integration YAML files have been deployed.
+1. Required database configurations are applied.
+2. Dedicated monitoring users and permissions are configured.
+3. Required database parameters and extensions are enabled.
+4. Required network access is working.
+5. Datadog Agent integration configurations are deployed.
 6. Agent checks complete successfully.
-7. Database Monitoring telemetry is visible in Datadog.
-8. Initial dashboards and agreed monitors have been reviewed.
-9. Airowire has shared validation evidence and implementation details with Landmark.
+7. Database Monitoring telemetry is visible in Landmark's Datadog organization.
+8. The initial dashboard and agreed monitors have been reviewed.
+9. Validation results have been reviewed by Landmark.
 
-## 16. Official Datadog Documentation
+## 15. Official Datadog Documentation
+
+Refer to the official Datadog documentation for platform-specific requirements and compatibility information.
 
 ### Google Cloud SQL – MySQL
 
@@ -995,7 +854,7 @@ https://docs.datadoghq.com/database_monitoring/
 
 **Document Owner:** Airowire Networks Pvt. Ltd.  
 **Prepared For:** Landmark  
-**Review and Approval:** Landmark Database / Infrastructure Team
+**Implementation Responsibility:** Landmark Database / Infrastructure Team
 
-**Implementation Note:** This document provides the standard onboarding procedure and configuration templates. Before production deployment, validate database versions, cluster topology, Agent deployment method, permissions, secret-management configuration, and network connectivity with Landmark's technical owners.
+**Implementation Note:** The configuration examples contain placeholders. Before production deployment, Landmark should validate database versions, cluster topology, Agent version, deployment method, permissions, secret-management configuration, and network connectivity. All database changes should follow Landmark's approved change-management process.
 
